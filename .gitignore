@@ -1,0 +1,16 @@
+## Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+## Built app bundle / release artifacts
+*.app/
+dist/
+
+## macOS
+.DS_Store
+
+## Editor / IDE
+*.xcodeproj/
+*.xcworkspace/
+.vscode/
