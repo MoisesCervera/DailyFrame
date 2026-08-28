@@ -158,9 +158,12 @@ final class AppState: ObservableObject {
             }
             timer.tolerance = 300
         } else {
+            guard let timeInterval = effectiveChangeInterval.timeInterval else {
+                preconditionFailure("Sub-daily intervals must define a duration")
+            }
             let retryDate = Date().addingTimeInterval(1800)
             let dueDate = settings.lastChangeDate.map {
-                $0.addingTimeInterval(effectiveChangeInterval.timeInterval ?? 0)
+                $0.addingTimeInterval(timeInterval)
             } ?? Date()
             let fireDate = retryAfterFailure ? retryDate : max(Date(), dueDate)
             timer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in

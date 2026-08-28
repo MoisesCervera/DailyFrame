@@ -20,6 +20,32 @@ final class WallpaperChangeIntervalTests: XCTestCase {
             lastChangeAt: nil, now: now))
     }
 
+    func testDailyDueCheckUsesCalendarDays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let today = calendar.date(from: DateComponents(
+            year: 2026, month: 8, day: 28, hour: 9
+        ))!
+        let laterToday = calendar.date(byAdding: .hour, value: 6, to: today)!
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+
+        XCTAssertFalse(WallpaperChangeInterval.daily.isDue(
+            lastChangeAt: today,
+            now: laterToday,
+            calendar: calendar
+        ))
+        XCTAssertTrue(WallpaperChangeInterval.daily.isDue(
+            lastChangeAt: yesterday,
+            now: today,
+            calendar: calendar
+        ))
+        XCTAssertTrue(WallpaperChangeInterval.daily.isDue(
+            lastChangeAt: nil,
+            now: today,
+            calendar: calendar
+        ))
+    }
+
     @MainActor
     func testSettingDefaultsToDailyAndPersists() {
         let suiteName = "WallpaperChangeIntervalTests-\(UUID().uuidString)"

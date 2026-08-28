@@ -66,8 +66,11 @@ For **Launch at login** to persist reliably, run the app from `/Applications`
 
 - The wallpaper is set with `NSWorkspace.setDesktopImageURL(_:for:options:)`,
   per screen.
-- A 30-minute timer plus wake-from-sleep checks compare the last-changed day to
-  today and fetch a new image when a new day begins (`AppState.refreshIfNeeded`).
+- Daily scheduling retains the existing low-frequency 30-minute calendar-day
+  check. Sub-daily Unsplash intervals use a one-shot timer with tolerance, so
+  they add no recurring polling while idle.
+- Wake-from-sleep performs at most one due change rather than replaying every
+  interval that elapsed during sleep (`AppState.refreshIfNeeded`).
 - Launch-at-login uses `SMAppService.mainApp` (`LoginItem.swift`).
 - It's a SwiftUI `MenuBarExtra` accessory app (`LSUIElement`), built with Swift
   Package Manager and bundled into a `.app` by `build.sh`.

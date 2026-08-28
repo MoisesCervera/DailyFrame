@@ -33,9 +33,20 @@ enum WallpaperChangeInterval: String, CaseIterable, Hashable, Identifiable, Send
         }
     }
 
-    func isDue(lastChangeAt: Date?, now: Date = Date()) -> Bool {
-        guard let timeInterval else { return false }
+    func isDue(
+        lastChangeAt: Date?,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Bool {
         guard let lastChangeAt else { return true }
+
+        if self == .daily {
+            return !calendar.isDate(lastChangeAt, inSameDayAs: now)
+        }
+
+        guard let timeInterval else {
+            preconditionFailure("Sub-daily intervals must define a duration")
+        }
         return now.timeIntervalSince(lastChangeAt) >= timeInterval
     }
 }
