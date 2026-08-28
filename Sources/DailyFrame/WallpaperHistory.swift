@@ -8,7 +8,7 @@ enum WallpaperHistory {
     static func trim(
         _ items: inout [WallpaperItem],
         keepingSelectedIndex selectedIndex: inout Int,
-        maximumItemCount: Int = maximumItemCount
+        maximumItemCount: Int = WallpaperHistory.maximumItemCount
     ) {
         guard maximumItemCount > 0, items.count > maximumItemCount else { return }
 

@@ -5,6 +5,10 @@ import Foundation
 enum WallpaperCache {
     static let maximumFileCount = 100
     static let maximumByteCount: Int64 = 1_073_741_824 // 1 GiB
+    private static let maintenanceQueue = DispatchQueue(
+        label: "ai.cloudlabs.dailyframe.wallpaper-cache",
+        qos: .utility
+    )
 
     private struct Entry {
         let url: URL
@@ -15,6 +19,15 @@ enum WallpaperCache {
     /// Marks the applied file as recently used, then removes the oldest cache
     /// entries until both limits are satisfied. Cleanup failures never make an
     /// otherwise successful wallpaper change fail.
+    static func scheduleRecordUse(
+        of fileURL: URL,
+        protecting protectedURLs: [URL] = []
+    ) {
+        maintenanceQueue.async {
+            recordUse(of: fileURL, protecting: protectedURLs)
+        }
+    }
+
     static func recordUse(
         of fileURL: URL,
         protecting protectedURLs: [URL] = [],
@@ -35,8 +48,8 @@ enum WallpaperCache {
     static func prune(
         directory: URL,
         protecting protectedURLs: [URL] = [],
-        maximumFileCount: Int = maximumFileCount,
-        maximumByteCount: Int64 = maximumByteCount,
+        maximumFileCount: Int = WallpaperCache.maximumFileCount,
+        maximumByteCount: Int64 = WallpaperCache.maximumByteCount,
         fileManager: FileManager = .default
     ) throws {
         let keys: Set<URLResourceKey> = [
