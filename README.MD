@@ -65,6 +65,9 @@ For **Launch at login** to persist reliably, run the app from `/Applications`
 
 - The wallpaper is set with `NSWorkspace.setDesktopImageURL(_:for:options:)`,
   per screen.
+- In-memory history and the internal Application Support cache are capped at
+  100 wallpapers; the cache also has a 1 GiB ceiling. Saved Pictures copies are
+  user-owned and are never removed.
 - A 30-minute timer plus wake-from-sleep checks compare the last-changed day to
   today and fetch a new image when a new day begins (`AppState.refreshIfNeeded`).
 - Launch-at-login uses `SMAppService.mainApp` (`LoginItem.swift`).
@@ -80,6 +83,7 @@ For **Launch at login** to persist reliably, run the app from `/Applications`
 | `MenuView.swift` | The menu bar panel (preview, controls, settings). |
 | `Settings.swift` | `UserDefaults`-backed preferences. |
 | `WallpaperManager.swift` | Download + apply the desktop picture. |
+| `WallpaperHistory.swift` / `WallpaperCache.swift` | Bounds temporary metadata and cached files. |
 | `BingSource.swift` / `UnsplashSource.swift` | The two wallpaper providers. |
 | `LoginItem.swift` | Launch-at-login via `SMAppService`. |
 

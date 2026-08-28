@@ -166,6 +166,7 @@ final class AppState: ObservableObject {
         guard let more = try? await fetchList() else { return }
         let existing = Set(history.map(\.id))
         history.append(contentsOf: more.filter { !existing.contains($0.id) })
+        WallpaperHistory.trim(&history, keepingSelectedIndex: &index)
     }
 
     private func performApply(_ item: WallpaperItem) async throws {
@@ -187,7 +188,8 @@ final class AppState: ObservableObject {
 
     private func fetchList() async throws -> [WallpaperItem] {
         let size = primaryPixelSize()
-        return try await makeSource().fetch(width: size.width, height: size.height)
+        let items = try await makeSource().fetch(width: size.width, height: size.height)
+        return Array(items.prefix(WallpaperHistory.maximumItemCount))
     }
 
     private func primaryPixelSize() -> (width: Int, height: Int) {
