@@ -1,5 +1,14 @@
+import AppKit
 import Combine
 import SwiftUI
+
+enum MenuBarLaunchPolicy {
+    /// Login-item launches honor the persisted choice. A direct user launch is
+    /// an intentional recovery action and restores the menu-bar icon.
+    static func shouldRestoreIcon(isLoginItemLaunch: Bool) -> Bool {
+        !isLoginItemLaunch
+    }
+}
 
 /// Daily Frame — a minimal macOS menu bar app that sets a fresh desktop
 /// wallpaper every day, from Bing or Unsplash.
@@ -28,9 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        // A fresh launch is always a safe recovery path if the previous run
-        // ended while the menu-bar icon was hidden.
-        state.settings.showMenuBarIcon = true
+        if MenuBarLaunchPolicy.shouldRestoreIcon(
+            isLoginItemLaunch: Self.isLoginItemLaunch
+        ) {
+            state.settings.showMenuBarIcon = true
+        }
 
         let menuBarController = MenuBarController(state: state)
         self.menuBarController = menuBarController
@@ -50,5 +61,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) -> Bool {
         state.settings.showMenuBarIcon = true
         return false
+    }
+
+    private static var isLoginItemLaunch: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventClass == kCoreEventClass,
+              event.eventID == kAEOpenApplication else { return false }
+        return event.attributeDescriptor(forKeyword: keyAELaunchedAsLogInItem) != nil
     }
 }

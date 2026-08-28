@@ -38,4 +38,16 @@ final class MenuBarVisibilitySettingsTests: XCTestCase {
 
         XCTAssertFalse(defaults.bool(forKey: Settings.showMenuBarIconKey))
     }
+
+    func testLoginItemLaunchPreservesVisibilityPreference() {
+        XCTAssertFalse(MenuBarLaunchPolicy.shouldRestoreIcon(
+            isLoginItemLaunch: true
+        ))
+    }
+
+    func testExplicitLaunchRestoresMenuBarIcon() {
+        XCTAssertTrue(MenuBarLaunchPolicy.shouldRestoreIcon(
+            isLoginItemLaunch: false
+        ))
+    }
 }

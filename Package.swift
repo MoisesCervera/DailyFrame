@@ -22,7 +22,10 @@ let package = Package(
         ),
         .testTarget(
             name: "DailyFrameTests",
-            dependencies: ["DailyFrame"]
+            dependencies: ["DailyFrame"],
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
         ),
     ]
 )
