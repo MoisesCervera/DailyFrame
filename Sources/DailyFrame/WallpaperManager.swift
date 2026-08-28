@@ -35,12 +35,13 @@ struct WallpaperManager {
             try NSWorkspace.shared.setDesktopImageURL(fileURL, for: screen, options: [:])
         }
 
-        // Cache maintenance runs only after an image is used. It has no timer
-        // or background polling and never touches explicit Pictures copies.
+        // Cache maintenance is queued only after an image is used. It has no
+        // timer or polling, stays off the main actor, and never touches saved
+        // Pictures copies.
         let displayedWallpaperURLs = NSScreen.screens.compactMap {
             NSWorkspace.shared.desktopImageURL(for: $0)
         }
-        WallpaperCache.recordUse(
+        WallpaperCache.scheduleRecordUse(
             of: fileURL,
             protecting: displayedWallpaperURLs
         )
