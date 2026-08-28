@@ -15,6 +15,7 @@ windows, no clutter: just a small menu in the status bar.
 ## Features
 
 - 🖼️ **A new wallpaper every day**, applied automatically.
+- ⏱️ **Configurable Unsplash intervals** from daily down to hourly; Bing stays daily.
 - 🔀 **Two sources**, switchable in settings:
   - **Bing Image of the Day** — the daily photo (no API key, ~8 days of history).
   - **Unsplash (Daylight)** — via the [Bonjourr](https://bonjourr.fr) backgrounds
