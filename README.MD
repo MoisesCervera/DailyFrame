@@ -27,6 +27,7 @@ windows, no clutter: just a small menu in the status bar.
   - 🖥️ **Apply to all displays** or just the main one.
   - 🏷️ **Show photo title & credit** in the menu.
   - 💾 **Save image** to `~/Pictures/Daily Frame`.
+  - 🙈 **Hide the menu-bar icon** while the app keeps running; reopen the app to restore it.
   - Region picker (Bing only — hidden for Unsplash).
 
 ## Requirements

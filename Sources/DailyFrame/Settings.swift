@@ -5,12 +5,16 @@ import Foundation
 /// so SwiftUI views can bind directly to each setting.
 @MainActor
 final class Settings: ObservableObject {
+    /// Persisted visibility read by the native menu-bar controller.
+    nonisolated static let showMenuBarIconKey = "showMenuBarIcon"
+
     private let defaults: UserDefaults
 
     private enum Key {
         static let globalShortcutEnabled = "globalShortcutEnabled"
         static let source = "source"
         static let applyToAllDisplays = "applyToAllDisplays"
+        static let showMenuBarIcon = Settings.showMenuBarIconKey
         static let showCredit = "showCredit"
         static let saveToFolder = "saveToFolder"
         static let bingMarket = "bingMarket"
@@ -31,6 +35,9 @@ final class Settings: ObservableObject {
     @Published var applyToAllDisplays: Bool {
         didSet { defaults.set(applyToAllDisplays, forKey: Key.applyToAllDisplays) }
     }
+    @Published var showMenuBarIcon: Bool {
+        didSet { defaults.set(showMenuBarIcon, forKey: Key.showMenuBarIcon) }
+    }
     @Published var showCredit: Bool {
         didSet { defaults.set(showCredit, forKey: Key.showCredit) }
     }
@@ -50,6 +57,7 @@ final class Settings: ObservableObject {
             Key.globalShortcutEnabled: false,
             Key.source: SourceKind.bing.rawValue,
             Key.applyToAllDisplays: true,
+            Key.showMenuBarIcon: true,
             Key.showCredit: true,
             Key.saveToFolder: false,
             Key.bingMarket: "en-US",
@@ -59,6 +67,7 @@ final class Settings: ObservableObject {
         globalShortcutEnabled = defaults.bool(forKey: Key.globalShortcutEnabled)
         source = SourceKind(rawValue: defaults.string(forKey: Key.source) ?? "") ?? .bing
         applyToAllDisplays = defaults.bool(forKey: Key.applyToAllDisplays)
+        showMenuBarIcon = defaults.bool(forKey: Key.showMenuBarIcon)
         showCredit = defaults.bool(forKey: Key.showCredit)
         saveToFolder = defaults.bool(forKey: Key.saveToFolder)
         bingMarket = defaults.string(forKey: Key.bingMarket) ?? "en-US"
