@@ -18,6 +18,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     func setVisible(_ isVisible: Bool) {
         if isVisible {
+            removeAfterPopoverCloses = false
             insertStatusItemIfNeeded()
         } else {
             removeStatusItemWhenReady()
@@ -97,7 +98,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         // Let AppKit finish the popover's close event before destroying its
         // status item. Restoring later creates both objects from scratch.
         DispatchQueue.main.async { [weak self] in
-            self?.removeStatusItem()
+            guard let self, self.removeAfterPopoverCloses else { return }
+            self.removeStatusItem()
         }
     }
 }
