@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Daily Frame — a minimal macOS menu bar app that sets a fresh desktop
@@ -9,12 +10,11 @@ struct DailyFrameApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra("Daily Frame", systemImage: "photo.artframe") {
-            MenuView()
+        SwiftUI.Settings {
+            SettingsWindowView()
                 .environmentObject(delegate.state)
                 .environmentObject(delegate.state.settings)
         }
-        .menuBarExtraStyle(.window)
     }
 }
 
@@ -22,10 +22,33 @@ struct DailyFrameApp: App {
 /// a menu bar accessory (no Dock icon) — see `LSUIElement` in Info.plist.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var menuBarController: MenuBarController?
+    private var menuBarVisibilityCancellable: AnyCancellable?
     let state = AppState()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        // A fresh launch is always a safe recovery path if the previous run
+        // ended while the menu-bar icon was hidden.
+        state.settings.showMenuBarIcon = true
+
+        let menuBarController = MenuBarController(state: state)
+        self.menuBarController = menuBarController
+        menuBarVisibilityCancellable = state.settings.$showMenuBarIcon
+            .removeDuplicates()
+            .sink { [weak menuBarController] isVisible in
+                menuBarController?.setVisible(isVisible)
+            }
+
         state.start()
+    }
+
+    /// Reopening the running app from Finder or Spotlight restores its icon.
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication,
+        hasVisibleWindows flag: Bool
+    ) -> Bool {
+        state.settings.showMenuBarIcon = true
+        return false
     }
 }
