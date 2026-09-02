@@ -3,6 +3,17 @@ import Combine
 import SwiftUI
 
 enum MenuBarLaunchPolicy {
+    /// Login-item launches identify themselves in the open-application event's
+    /// property-data parameter. `keyAELaunchedAsLogInItem` is the value, not an
+    /// Apple-event attribute keyword.
+    static func isLoginItemLaunch(_ event: NSAppleEventDescriptor?) -> Bool {
+        guard let event,
+              event.eventClass == kCoreEventClass,
+              event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue
+            == keyAELaunchedAsLogInItem
+    }
+
     /// Login-item launches honor the persisted choice. A direct user launch is
     /// an intentional recovery action and restores the menu-bar icon.
     static func shouldRestoreIcon(isLoginItemLaunch: Bool) -> Bool {
@@ -39,7 +50,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         if MenuBarLaunchPolicy.shouldRestoreIcon(
-            isLoginItemLaunch: Self.isLoginItemLaunch
+            isLoginItemLaunch: MenuBarLaunchPolicy.isLoginItemLaunch(
+                NSAppleEventManager.shared().currentAppleEvent
+            )
         ) {
             state.settings.showMenuBarIcon = true
         }
@@ -63,12 +76,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) -> Bool {
         state.settings.showMenuBarIcon = true
         return false
-    }
-
-    private static var isLoginItemLaunch: Bool {
-        guard let event = NSAppleEventManager.shared().currentAppleEvent,
-              event.eventClass == kCoreEventClass,
-              event.eventID == kAEOpenApplication else { return false }
-        return event.attributeDescriptor(forKeyword: keyAELaunchedAsLogInItem) != nil
     }
 }

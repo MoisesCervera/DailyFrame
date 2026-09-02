@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import DailyFrame
 
@@ -49,5 +50,33 @@ final class MenuBarVisibilitySettingsTests: XCTestCase {
         XCTAssertTrue(MenuBarLaunchPolicy.shouldRestoreIcon(
             isLoginItemLaunch: false
         ))
+    }
+
+    func testRecognizesLoginItemLaunchEventPropertyData() {
+        let event = NSAppleEventDescriptor(
+            eventClass: kCoreEventClass,
+            eventID: kAEOpenApplication,
+            targetDescriptor: nil,
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        event.setParam(
+            NSAppleEventDescriptor(enumCode: keyAELaunchedAsLogInItem),
+            forKeyword: keyAEPropData
+        )
+
+        XCTAssertTrue(MenuBarLaunchPolicy.isLoginItemLaunch(event))
+    }
+
+    func testNormalOpenApplicationEventIsNotLoginItemLaunch() {
+        let event = NSAppleEventDescriptor(
+            eventClass: kCoreEventClass,
+            eventID: kAEOpenApplication,
+            targetDescriptor: nil,
+            returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+
+        XCTAssertFalse(MenuBarLaunchPolicy.isLoginItemLaunch(event))
     }
 }
