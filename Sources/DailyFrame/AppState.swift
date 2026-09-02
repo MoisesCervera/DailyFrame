@@ -21,15 +21,30 @@ final class AppState: ObservableObject {
     @Published var launchAtLogin: Bool
 
     private let manager = WallpaperManager()
-    /// Recently fetched wallpapers, newest first; `index` is what's displayed.
+    private let historyDefaults: UserDefaults
+    /// Successfully applied wallpapers, newest first; `index` is displayed.
     private var history: [WallpaperItem] = []
     private var index = 0
+    /// Fetched but not yet displayed; bounded by the provider fetch limit.
+    private var candidates: [WallpaperItem] = []
     private var refreshTimer: Timer?
     private let log = Logger(subsystem: "ai.cloudlabs.dailyframe", category: "AppState")
 
-    init() {
-        self.settings = Settings()
+    init(defaults: UserDefaults = .standard) {
+        self.settings = Settings(defaults: defaults)
         self.launchAtLogin = LoginItem.isEnabled
+        self.historyDefaults = defaults
+
+        let snapshot = WallpaperHistory.load(from: defaults)
+        history = snapshot.items
+        index = snapshot.selectedIndex
+        if let restored = history[safe: index] {
+            current = restored
+            let cachedURL = WallpaperManager.cachedFileURL(for: restored)
+            if FileManager.default.fileExists(atPath: cachedURL.path) {
+                currentFileURL = cachedURL
+            }
+        }
     }
 
     // MARK: - Lifecycle
@@ -59,17 +74,16 @@ final class AppState: ObservableObject {
 
     /// Whether a newer image than the one shown is available.
     var canGoNewer: Bool { index > 0 }
-    /// Whether an older image is available (Unsplash can always fetch more).
-    var canGoOlder: Bool { index + 1 < history.count || settings.source == .unsplash }
+    /// Whether an older displayed wallpaper is available in actual history.
+    var canGoOlder: Bool { index + 1 < history.count }
 
     /// Force a fresh fetch and apply the newest image (the "Change" button).
     func changeNow() {
         Task {
             let succeeded = await run {
-                let list = try await self.fetchList()
-                self.history = list
-                self.index = 0
-                try await self.performApply(list[0])
+                let item = try await self.nextCandidate(forceRefresh: true)
+                try await self.performApply(item)
+                self.recordInHistory(item)
                 self.recordChange()
             }
             self.scheduleRefreshCheck(retryAfterFailure: !succeeded)
@@ -79,22 +93,19 @@ final class AppState: ObservableObject {
     /// Show a newer wallpaper.
     func next() { Task { await run { try await self.shift(-1) } } }
 
-    /// Show an older wallpaper, fetching more if needed.
+    /// Show an older wallpaper that was previously displayed.
     func previous() { Task { await run { try await self.shift(1) } } }
 
-    /// Advance through available wallpapers, wrapping after the oldest item.
-    /// Used by the global shortcut, where "next" means another wallpaper
-    /// rather than the history direction exposed by the menu arrows.
+    /// Fetch or consume a not-yet-displayed wallpaper for the global shortcut.
+    /// The existing `run` guard swallows presses while work is in flight.
     func nextWallpaper() {
         Task {
             await run {
-                guard !self.history.isEmpty else { return }
-                if self.index + 1 >= self.history.count,
-                   self.settings.source == .unsplash {
-                    await self.fetchMore()
-                }
-                self.index = self.index + 1 < self.history.count ? self.index + 1 : 0
-                try await self.performApply(self.history[self.index])
+                let item = try await self.nextCandidate(
+                    forceRefresh: self.settings.source == .bing
+                )
+                try await self.performApply(item)
+                self.recordInHistory(item)
             }
         }
     }
@@ -118,8 +129,7 @@ final class AppState: ObservableObject {
 
     /// Switch wallpaper source and immediately load from the new one.
     func reloadForSourceChange() {
-        history = []
-        index = 0
+        candidates = []
         changeNow()
     }
 
@@ -215,41 +225,44 @@ final class AppState: ObservableObject {
 
     private func shift(_ delta: Int) async throws {
         guard !history.isEmpty else { return }
-        var target = index + delta
-        if target >= history.count {
-            await fetchMore()
-            target = index + delta
-        }
+        let target = index + delta
         guard target >= 0, target < history.count else { return }
+        try await performApply(history[target])
         index = target
-        try await performApply(history[index])
+        persistHistory()
     }
 
-    /// Bing needs a fresh fetch for its new daily item. Unsplash rotates the
-    /// already-fetched list and only asks the provider for more at the end.
+    /// Bing fetches its current daily archive. Unsplash consumes the bounded
+    /// candidate pool before requesting another provider batch.
     private func performAutomaticChange() async throws {
-        if settings.source == .unsplash, !history.isEmpty {
-            if index + 1 >= history.count {
-                await fetchMore()
-            }
-            index = index + 1 < history.count ? index + 1 : 0
-            try await performApply(history[index])
-            return
-        }
-
-        let list = try await fetchList()
-        history = list
-        index = 0
-        try await performApply(list[0])
+        let item = try await nextCandidate(forceRefresh: settings.source == .bing)
+        try await performApply(item)
+        recordInHistory(item)
     }
 
-    /// Append any not-yet-seen wallpapers from a fresh fetch (grows the Unsplash
-    /// list; Bing's fixed archive simply yields nothing new).
-    private func fetchMore() async {
-        guard let more = try? await fetchList() else { return }
-        let existing = Set(history.map(\.id))
-        history.append(contentsOf: more.filter { !existing.contains($0.id) })
-        WallpaperHistory.trim(&history, keepingSelectedIndex: &index)
+    private func nextCandidate(forceRefresh: Bool = false) async throws -> WallpaperItem {
+        if forceRefresh || candidates.isEmpty {
+            candidates = newCandidates(from: try await fetchList())
+        }
+        return candidates.removeFirst()
+    }
+
+    private func newCandidates(from items: [WallpaperItem]) -> [WallpaperItem] {
+        let seen = Set(history.map(\.id))
+        let unseen = items.filter { !seen.contains($0.id) }
+        if !unseen.isEmpty { return unseen }
+
+        let alternatives = items.filter { $0.id != current?.id }
+        return alternatives.isEmpty ? [items[0]] : alternatives
+    }
+
+    private func recordInHistory(_ item: WallpaperItem) {
+        WallpaperHistory.record(item, in: &history, selectedIndex: &index)
+        persistHistory()
+    }
+
+    private func persistHistory() {
+        WallpaperHistory.save(history, selectedIndex: index, to: historyDefaults)
     }
 
     private func performApply(_ item: WallpaperItem) async throws {
@@ -286,5 +299,11 @@ final class AppState: ObservableObject {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: date)
+    }
+}
+
+private extension Collection {
+    subscript(safe index: Index) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }
