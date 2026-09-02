@@ -23,6 +23,10 @@ struct WallpaperManager {
             .appendingPathComponent("Daily Frame", isDirectory: true)
     }
 
+    static func cachedFileURL(for item: WallpaperItem) -> URL {
+        supportDirectory.appendingPathComponent(safeFileName(for: item))
+    }
+
     /// Downloads `item`, applies it to the requested screens, optionally saves a
     /// copy to `~/Pictures/Daily Frame`, and returns the local file URL.
     @discardableResult
@@ -63,7 +67,7 @@ struct WallpaperManager {
 
         // A stable, item-specific filename ensures the OS reloads the picture
         // (it caches by URL) while reusing the same file for the same image.
-        let fileURL = directory.appendingPathComponent(Self.safeFileName(for: item))
+        let fileURL = Self.cachedFileURL(for: item)
         try data.write(to: fileURL, options: .atomic)
         return fileURL
     }
